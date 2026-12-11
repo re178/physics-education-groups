@@ -2274,4 +2274,506 @@ function buildGroupsPdf({ groups, reportTitle, reportSubtitle, maxGroupMembers }
         doc.fontSize(11).font('Helvetica-Bold').fillColor(PDF_COLORS.textDark);
         doc.text(String(index), contentLeft + 18, y + headerHeight / 2 - 6, { width: 12, align: 'center' });
 
-       
+        doc.fontSize(13).font('Helvetica-Bold').fillColor(PDF_COLORS.textDark);
+        doc.text(group.name, contentLeft + 48, y + 8, {
+          width: contentWidth - 200, align: 'left', lineBreak: false, ellipsis: true,
+        });
+
+        doc.fontSize(8.5).font('Helvetica').fillColor(PDF_COLORS.textMuted);
+        const metaParts = [`${(group.members || []).length} / ${capacity} members`];
+        if (group.leaderName) {
+          metaParts.push(`Leader: ${group.leaderName}${group.leaderRegNo ? ' (' + group.leaderRegNo + ')' : ''}`);
+        }
+        doc.text(metaParts.join('   •   '), contentLeft + 48, y + 26, {
+          width: contentWidth - 60, align: 'left', lineBreak: false, ellipsis: true,
+        });
+
+        const isFull = (group.members || []).length >= capacity;
+        const badgeText = isFull ? 'FULL' : 'OPEN';
+        const badgeColor = isFull ? PDF_COLORS.dangerText : PDF_COLORS.successText;
+        const badgeWidth = 44;
+        const badgeX = contentRight - badgeWidth - 12;
+        doc.save();
+        doc.roundedRect(badgeX, y + 13, badgeWidth, 18, 9)
+          .fillAndStroke(PDF_COLORS.white, badgeColor);
+        doc.restore();
+        doc.fontSize(8).font('Helvetica-Bold').fillColor(badgeColor);
+        doc.text(badgeText, badgeX, y + 18, { width: badgeWidth, align: 'center' });
+
+        y += headerHeight + 8;
+
+        doc.save();
+        doc.rect(contentLeft, y, contentWidth, 22).fill(PDF_COLORS.bgMedium);
+        doc.restore();
+
+        const headerY = y + 7;
+        doc.fontSize(8).font('Helvetica-Bold').fillColor(PDF_COLORS.textDark);
+        doc.text('#', colX.idx + 4, headerY, { width: colWidths.idx - 8, align: 'left', lineBreak: false });
+        doc.text('REG NO', colX.regNo + 6, headerY, { width: colWidths.regNo - 8, align: 'left', lineBreak: false });
+        doc.text('NAME', colX.name + 6, headerY, { width: colWidths.name - 8, align: 'left', lineBreak: false });
+        doc.text('PHONE NUMBER', colX.phone + 6, headerY, { width: colWidths.phone - 8, align: 'left', lineBreak: false });
+        doc.text('ROLE', colX.role + 6, headerY, { width: colWidths.role - 8, align: 'left', lineBreak: false });
+        y += 22;
+      }
+
+      function drawMemberRow(m, idx, isLeader) {
+        const rowHeight = 22;
+        ensureSpace(rowHeight + 2);
+
+        if (isLeader) {
+          doc.save();
+          doc.rect(contentLeft, y, contentWidth, rowHeight).fill(PDF_COLORS.bgLight);
+          doc.restore();
+          doc.save();
+          doc.rect(contentLeft, y, 2, rowHeight).fill(PDF_COLORS.textDark);
+          doc.restore();
+        } else if (idx % 2 === 1) {
+          doc.save();
+          doc.rect(contentLeft, y, contentWidth, rowHeight).fill(PDF_COLORS.bgSubtle);
+          doc.restore();
+        }
+
+        const cellY = y + 7;
+        doc.fontSize(9).font('Helvetica').fillColor(PDF_COLORS.text);
+        doc.text(String(idx), colX.idx + 4, cellY, {
+          width: colWidths.idx - 8, align: 'left', lineBreak: false, ellipsis: true,
+        });
+
+        doc.font('Helvetica-Bold').fillColor(PDF_COLORS.textDark);
+        doc.text(m.regNo || '', colX.regNo + 6, cellY, {
+          width: colWidths.regNo - 8, align: 'left', lineBreak: false, ellipsis: true,
+        });
+
+        doc.font(isLeader ? 'Helvetica-Bold' : 'Helvetica').fillColor(PDF_COLORS.text);
+        doc.text(m.name || '', colX.name + 6, cellY, {
+          width: colWidths.name - 8, align: 'left', lineBreak: false, ellipsis: true,
+        });
+
+        doc.font('Helvetica').fillColor(PDF_COLORS.textMuted);
+        doc.text(m.phone || '', colX.phone + 6, cellY, {
+          width: colWidths.phone - 8, align: 'left', lineBreak: false, ellipsis: true,
+        });
+
+        if (isLeader) {
+          doc.font('Helvetica-Bold').fillColor(PDF_COLORS.textDark);
+          doc.text('GROUP LEADER', colX.role + 6, cellY, {
+            width: colWidths.role - 8, align: 'left', lineBreak: false, ellipsis: true,
+          });
+        } else {
+          doc.font('Helvetica').fillColor(PDF_COLORS.textMuted);
+          doc.text('MEMBER', colX.role + 6, cellY, {
+            width: colWidths.role - 8, align: 'left', lineBreak: false, ellipsis: true,
+          });
+        }
+
+        doc.save();
+        doc.moveTo(contentLeft, y + rowHeight)
+          .lineTo(contentRight, y + rowHeight)
+          .strokeColor(PDF_COLORS.borderLight).lineWidth(0.4).stroke();
+        doc.restore();
+
+        y += rowHeight;
+      }
+
+      if (groups.length === 0) {
+        doc.fontSize(11).font('Helvetica-Oblique').fillColor(PDF_COLORS.textMuted);
+        doc.text('No groups have been provisioned yet.', contentLeft, y + 20, {
+          width: contentWidth, align: 'center',
+        });
+      } else {
+        groups.forEach((group, gi) => {
+          drawGroupHeader(group, gi + 1);
+          const members = group.members || [];
+          if (members.length === 0) {
+            const emptyHeight = 26;
+            doc.save();
+            doc.rect(contentLeft, y, contentWidth, emptyHeight)
+              .fillAndStroke(PDF_COLORS.bgSubtle, PDF_COLORS.border);
+            doc.restore();
+            doc.fontSize(9).font('Helvetica-Oblique').fillColor(PDF_COLORS.textMuted);
+            doc.text('No members in this group yet.', contentLeft + 8, y + 8, {
+              width: contentWidth - 16, align: 'left',
+            });
+            y += emptyHeight;
+          } else {
+            members.forEach((m, mi) => drawMemberRow(m, mi + 1, Boolean(m.isLeader)));
+          }
+          y += 18;
+        });
+      }
+
+      pdfDrawFooter(doc, { pageWidth, pageHeight, contentWidth });
+      doc.end();
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+app.get(
+  '/api/admin/export/pdf',
+  pdfGate,
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    try {
+      // ONE query per collection — no N+1 loop.
+      const [groups, allLeaders, maxGroupMembers, totalGroups] = await Promise.all([
+        Group.find().sort({ index: 1 }).lean(),
+        Member.find({ isLeader: true }).select('regNo name group').lean(),
+        getMaxGroupMembers(),
+        getTotalGroups(),
+      ]);
+
+      const leadersByGroup = {};
+      for (const l of allLeaders) {
+        leadersByGroup[String(l.group)] = { regNo: l.regNo, name: l.name };
+      }
+
+      const activeGroups = groups.filter((g) => g.index <= totalGroups);
+      const activeGroupIds = activeGroups.map((g) => g._id);
+
+      // Single query for every member of every active group.
+      const allMembers = await Member.find({ group: { $in: activeGroupIds } })
+        .sort({ isLeader: -1, createdAt: 1, _id: 1 })
+        .select('regNo name phone isLeader createdAt group')
+        .lean();
+
+      const membersByGroup = new Map();
+      for (const m of allMembers) {
+        const k = String(m.group);
+        if (!membersByGroup.has(k)) membersByGroup.set(k, []);
+        membersByGroup.get(k).push(m);
+      }
+
+      const groupsWithMembers = activeGroups.map((g) => {
+        const leader = leadersByGroup[String(g._id)] || null;
+        const members = membersByGroup.get(String(g._id)) || [];
+        return {
+          id: String(g._id),
+          name: g.name,
+          index: g.index,
+          memberCount: g.memberCount,
+          capacity: maxGroupMembers,
+          leaderName: leader ? leader.name : null,
+          leaderRegNo: leader ? leader.regNo : null,
+          members: members.map((m) => ({
+            regNo: m.regNo,
+            name: m.name,
+            phone: m.phone,
+            isLeader: Boolean(m.isLeader),
+            createdAt: m.createdAt,
+          })),
+        };
+      });
+
+      const pdfBuffer = await buildGroupsPdf({
+        groups: groupsWithMembers,
+        reportTitle: 'Complete Group Registry',
+        reportSubtitle: `All ITB9301 - Internet Computing groups and their members (${groupsWithMembers.length} group${groupsWithMembers.length === 1 ? '' : 's'}).`,
+        maxGroupMembers,
+      });
+
+      const filename = `itb9301-complete-${new Date().toISOString().slice(0, 10)}.pdf`;
+      console.log(`[admin] PDF export generated (${groupsWithMembers.length} groups, ${formatBytes(pdfBuffer.length)})`);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Length', String(pdfBuffer.length));
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).end(pdfBuffer);
+    } catch (pdfErr) {
+      console.error('[admin-pdf] ERROR:', pdfErr && pdfErr.stack ? pdfErr.stack : pdfErr);
+      throw pdfErr;
+    }
+  })
+);
+
+app.get(
+  '/api/member/export/pdf',
+  pdfGate,
+  requireMember,
+  asyncHandler(async (req, res) => {
+    try {
+      const member = await Member.findById(req._session.subjectId);
+      if (!member) return fail(res, 'Session invalid.', 'SESSION_INVALID', 401);
+
+      const group = await Group.findById(member.group);
+      if (!group) return fail(res, 'Group not found.', 'NOT_FOUND', 404);
+
+      const [members, maxGroupMembers] = await Promise.all([
+        Member.find({ group: group._id })
+          .sort({ isLeader: -1, createdAt: 1, _id: 1 })
+          .select('regNo name phone isLeader createdAt')
+          .lean(),
+        getMaxGroupMembers(),
+      ]);
+      const leader = members.find((m) => m.isLeader) || null;
+
+      const pdfBuffer = await buildGroupsPdf({
+        groups: [
+          {
+            id: String(group._id),
+            name: group.name,
+            index: group.index,
+            memberCount: group.memberCount,
+            capacity: maxGroupMembers,
+            leaderName: leader ? leader.name : null,
+            leaderRegNo: leader ? leader.regNo : null,
+            members: members.map((m) => ({
+              regNo: m.regNo,
+              name: m.name,
+              phone: m.phone,
+              isLeader: Boolean(m.isLeader),
+              createdAt: m.createdAt,
+            })),
+          },
+        ],
+        reportTitle: 'Group Member Directory',
+        reportSubtitle: `Group roster for "${group.name}".`,
+        maxGroupMembers,
+      });
+
+      const safeName = group.name.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'group';
+      const filename = `itb9301-group-${safeName}-${new Date().toISOString().slice(0, 10)}.pdf`;
+      console.log(`[member] PDF export generated for "${group.name}" (${formatBytes(pdfBuffer.length)})`);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Length', String(pdfBuffer.length));
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).end(pdfBuffer);
+    } catch (pdfErr) {
+      console.error('[member-pdf] ERROR:', pdfErr && pdfErr.stack ? pdfErr.stack : pdfErr);
+      throw pdfErr;
+    }
+  })
+);
+
+/* ============================================================================
+ * SECTION 13 — SSE ENDPOINT
+ * ========================================================================== */
+
+app.get('/api/admin/events', requireAdmin, (req, res) => {
+  if (sseClients.size >= MAX_SSE_CLIENTS) {
+    res.setHeader('Retry-After', '5');
+    return fail(
+      res,
+      'Too many live admin connections right now. Please refresh in a few seconds.',
+      'SSE_LIMIT',
+      503
+    );
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  if (res.flushHeaders) res.flushHeaders();
+
+  res.write(`event: hello\ndata: ${JSON.stringify({ ts: Date.now() })}\n\n`);
+
+  sseClients.add(res);
+
+  req.on('close', () => {
+    sseClients.delete(res);
+    try { res.end(); } catch (_) { /* ignore */ }
+  });
+});
+
+/* ============================================================================
+ * SECTION 14 — STATIC FILES & PAGE ROUTES
+ * ========================================================================== */
+
+const publicDir = path.join(__dirname, 'public');
+
+app.use(
+  express.static(publicDir, {
+    index: false,
+    maxAge: IS_PROD ? '1h' : 0,
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    },
+  })
+);
+
+app.get('/', (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
+
+app.get(
+  ['/member', '/member-login', '/member-login.html', '/member-dashboard', '/member-dashboard.html'],
+  (req, res) => res.sendFile(path.join(publicDir, 'member.html'))
+);
+
+app.get(
+  ['/admin', '/admin-login', '/admin-login.html', '/admin-dashboard', '/admin-dashboard.html', '/admin-group'],
+  (req, res) => res.sendFile(path.join(publicDir, 'admin.html'))
+);
+
+/* ============================================================================
+ * SECTION 15 — 404 & ERROR HANDLERS
+ * ========================================================================== */
+
+app.use('/api', (req, res) => fail(res, 'Endpoint not found.', 'NOT_FOUND', 404));
+
+app.use((req, res) => {
+  const notFoundPath = path.join(publicDir, '404.html');
+  if (fs.existsSync(notFoundPath)) return res.status(404).sendFile(notFoundPath);
+  return res.status(404).send('Not found');
+});
+
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+
+  if (err instanceof AppError) {
+    console.warn(`[error] ${err.code}: ${err.message}`);
+    return fail(res, err.message, err.code, err.status);
+  }
+
+  if (err && err.name === 'ValidationError') {
+    const first = Object.values(err.errors)[0];
+    console.warn('[error] ValidationError:', first ? first.message : err.message);
+    return fail(res, first ? first.message : 'Validation error.', 'VALIDATION', 400);
+  }
+
+  if (err && err.code === 11000) {
+    console.warn('[error] Duplicate key:', JSON.stringify(err.keyPattern || {}));
+    const keys = err.keyPattern || {};
+    if (keys.regNo) return fail(res, 'This registration number already exists.', 'DUPLICATE_REGNO', 409);
+    if (keys.deviceId) return fail(res, 'This device has already been used.', 'DEVICE_USED', 409);
+    if (keys.normalizedName) return fail(res, 'A group with that name already exists.', 'DUPLICATE_GROUP', 409);
+    if (keys.index) return fail(res, 'A group with that index already exists.', 'DUPLICATE_GROUP_INDEX', 409);
+    return fail(res, 'Duplicate value.', 'DUPLICATE', 409);
+  }
+
+  if (err && err.name === 'CastError') {
+    return fail(res, 'Invalid identifier.', 'INVALID_ID', 400);
+  }
+
+  // ---- Overload / transient-failure classification -----------------------
+  const msg = String((err && err.message) || '');
+
+  if (
+    err &&
+    (err.name === 'MongoNotConnectedError' ||
+      /Client must be connected|buffering timed out|not connected/i.test(msg))
+  ) {
+    console.warn('[error] DB_UNAVAILABLE:', err.message);
+    res.setHeader('Retry-After', '5');
+    return fail(
+      res,
+      'The server is reconnecting to the database. Please retry in a few seconds.',
+      'DB_UNAVAILABLE',
+      503
+    );
+  }
+
+  if (
+    err &&
+    (err.name === 'MongoWaitQueueTimeoutError' ||
+      err.name === 'MongoServerSelectionError' ||
+      err.name === 'MongoNetworkTimeoutError' ||
+      err.name === 'MongoNetworkError' ||
+      err.name === 'MongoTimeoutError' ||
+      /checking out a connection|pool is exhausted|server selection timed out/i.test(msg))
+  ) {
+    console.warn('[error] DB_BUSY:', err.message);
+    res.setHeader('Retry-After', '5');
+    return fail(
+      res,
+      'The database is busy right now. Please retry in a few seconds.',
+      'DB_BUSY',
+      503
+    );
+  }
+
+  if (err && (err.code === 'ECONNRESET' || err.code === 'ETIMEDOUT')) {
+    res.setHeader('Retry-After', '2');
+    return fail(res, 'The request timed out. Please retry.', 'TIMEOUT', 503);
+  }
+
+  console.error('[error] Unhandled:', err && err.stack ? err.stack : err);
+  return fail(
+    res,
+    IS_PROD
+      ? 'The server could not complete that request. Please retry shortly.'
+      : ((err && err.message) || 'Unexpected error.'),
+    'SERVER_ERROR',
+    500
+  );
+});
+
+/* ============================================================================
+ * SECTION 16 — SERVER STARTUP & SHUTDOWN
+ * ========================================================================== */
+
+let httpServer = null;
+
+async function start() {
+  try {
+    await connectDatabase();
+
+    console.log(
+      `[boot] Mongo pool: min=${CONNECT_OPTIONS.minPoolSize} max=${CONNECT_OPTIONS.maxPoolSize} ` +
+        `waitQueueTimeoutMS=${CONNECT_OPTIONS.waitQueueTimeoutMS}`
+    );
+
+    try {
+      const res = await ensureGroupsExist();
+      if (res.created || res.deleted) {
+        console.log(`[boot] groups provisioned: created=${res.created} deleted=${res.deleted}`);
+      } else {
+        console.log('[boot] groups provisioned: no changes');
+      }
+    } catch (err) {
+      console.warn('[boot] ensureGroupsExist warning:', err.message);
+    }
+
+    httpServer = http.createServer(app);
+
+    // Explicit timeouts — Node defaults are 0 (disabled) on some builds.
+    httpServer.headersTimeout = 66_000;
+    httpServer.keepAliveTimeout = 65_000;
+    httpServer.requestTimeout = 30_000;
+
+    httpServer.listen(PORT, '0.0.0.0', () => {
+      console.log(`[boot] HTTP server listening on 0.0.0.0:${PORT}`);
+      console.log(`[boot] Admin bootstrap username: ${ADMIN_USERNAME}`);
+    });
+
+    httpServer.on('error', (err) => console.error('[boot] HTTP server error:', err.message));
+  } catch (err) {
+    console.error('[boot] Startup failed:', err.message);
+    process.exit(1);
+  }
+}
+
+async function shutdown(signal) {
+  console.log(`\n[shutdown] Received ${signal}. Closing gracefully...`);
+  try {
+    if (httpServer) {
+      await new Promise((resolve) => httpServer.close(resolve));
+      console.log('[shutdown] HTTP server closed.');
+    }
+    for (const res of sseClients) {
+      try { res.end(); } catch (_) { /* ignore */ }
+    }
+    sseClients.clear();
+    await disconnectDatabase();
+  } catch (err) {
+    console.error('[shutdown] Error during shutdown:', err.message);
+  } finally {
+    process.exit(0);
+  }
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('unhandledRejection', (reason) => console.error('[process] Unhandled rejection:', reason));
+process.on('uncaughtException', (err) => console.error('[process] Uncaught exception:', err && err.stack ? err.stack : err));
+
+if (require.main === module) {
+  start();
+}
+
+module.exports = { app, start, CONFIG };
